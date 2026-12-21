@@ -2,6 +2,8 @@
 
 在线查看和游玩 DJMAX RESPECT 的 4 键谱面（BMS 格式），纯前端、无需安装。
 
+**想自己在本机或 GitHub 上部署？看 [本地部署教程](LOCAL_DEPLOY.md)。**
+
 ## 页面
 
 - `index.html` — 全部 4K 谱面（1470 张，1–15★）
