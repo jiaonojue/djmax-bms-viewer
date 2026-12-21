@@ -142,6 +142,7 @@
           <span>缩放</span><input type="range" id="zoom" min="3" max="300" step="1" value="20">
           <span id="zoomVal"></span>
           <button class="btn" id="fitBtn">适应全谱</button>
+          <button class="btn" id="dirBtn" title="切换谱面阅读方向">方向：↓ 从上往下</button>
         </div>
         <button class="btn" id="pngBtn">导出查谱图 PNG</button>
         <label class="btn primary">打开本地 BMS<input type="file" id="fileInput" accept=".bms,.bme,.bml,.pms,.txt" hidden></label>
@@ -216,7 +217,7 @@ const mctx = minimap.getContext('2d');
 const pctx = previewCanvas.getContext('2d');
 
 const S = { charts: CHARTS.slice(), chart: null, curIndex: -1, ppm: 20, fit: true, mode: 'overview',
-            hover: null, filter: 'ALL', starFilter: 'ALL', query: '', cache: new Map() };
+            dir: 'down', hover: null, filter: 'ALL', starFilter: 'ALL', query: '', cache: new Map() };
 const P = { t: 0, playing: false, speed: 1, lastTs: 0, raf: 0, combo: 0, maxCombo: 0, flash: [], finished: false,
             manual: false, bindTarget: null, hotkeyTarget: null, draggingSeek: false,
             judge: { perfect: 0, great: 0, good: 0, miss: 0, score: 0 }, lastJudge: null };
@@ -737,7 +738,9 @@ function paintChart(c, W, H, chart, ppm, hover){
   const n = chart.lanes.length;
   const chartW = n * LANE_W + (n - 1) * LANE_GAP;
   const laneX = Math.round(GUTTER + Math.max(0, (W - GUTTER - RIGHT_PAD - chartW) / 2));
-  const yOf = tick => PAD_TOP + tick / TPM * ppm;
+  const up = S.dir === 'up';
+  const mc = chart.measureCount;
+  const yOf = tick => up ? PAD_TOP + (mc - tick / TPM) * ppm : PAD_TOP + tick / TPM * ppm;
 
   c.fillStyle = '#0b0f14';
   c.fillRect(0, 0, W, H);
@@ -748,30 +751,31 @@ function paintChart(c, W, H, chart, ppm, hover){
     roundRect(c, x, PAD_TOP - 10, LANE_W, H - PAD_TOP - PAD_BOT + 20, 8); c.fill();
   }
   // measures
-  const mc = chart.measureCount;
   const every = ppm >= 13 ? 1 : (ppm >= 7 ? 2 : 4);
   for (let m = 0; m < mc; m++) {
-    const y = PAD_TOP + m * ppm;
-    if (m % 2 === 1) { c.fillStyle = 'rgba(255,255,255,0.018)'; c.fillRect(laneX - 5, y, chartW + 10, ppm); }
+    const y = yOf(m * TPM);                       // 小节起始线（随方向翻转）
+    const yTop = up ? y - ppm : y;                // 小节块的上边缘
+    if (m % 2 === 1) { c.fillStyle = 'rgba(255,255,255,0.018)'; c.fillRect(laneX - 5, yTop, chartW + 10, ppm); }
     c.strokeStyle = 'rgba(255,255,255,0.15)';
     c.lineWidth = 1;
     c.beginPath(); c.moveTo(laneX - 5, Math.round(y) + 0.5); c.lineTo(laneX + chartW + 5, Math.round(y) + 0.5); c.stroke();
     if (ppm >= 38) {
       c.strokeStyle = 'rgba(255,255,255,0.055)';
       for (let b = 1; b < 4; b++) {
-        const yy = y + b * ppm / 4;
+        const yy = yTop + b * ppm / 4;
         c.beginPath(); c.moveTo(laneX, Math.round(yy) + 0.5); c.lineTo(laneX + chartW, Math.round(yy) + 0.5); c.stroke();
       }
     }
     if (m % every === 0) {
+      const off = up ? -Math.max(5, Math.min(ppm / 2, 9)) : Math.max(5, Math.min(ppm / 2, 9));
       c.fillStyle = '#7d8590';
       c.font = '11px ui-monospace, Consolas, monospace';
       c.textAlign = 'right'; c.textBaseline = 'middle';
-      c.fillText('m.' + String(m + 1).padStart(3, '0'), GUTTER - 12, y + Math.max(5, Math.min(ppm / 2, 9)));
+      c.fillText('m.' + String(m + 1).padStart(3, '0'), GUTTER - 12, y + off);
       if (ppm >= 14) {
         c.fillStyle = '#4d5560';
         c.font = '10px ui-monospace, Consolas, monospace';
-        c.fillText(fmtTime(chart.timeAtTick(m * TPM)), GUTTER - 12, y + 18);
+        c.fillText(fmtTime(chart.timeAtTick(m * TPM)), GUTTER - 12, y + (up ? -18 : 18));
       }
     }
   }
@@ -797,11 +801,12 @@ function paintChart(c, W, H, chart, ppm, hover){
       const isHover = hover && hover.lane === i && hover.note === note;
       if (note.end > 0) {
         const y2 = yOf(note.end);
-        const bh = Math.max(3, y2 - y1);
+        const top = Math.min(y1, y2);
+        const bh = Math.max(3, Math.abs(y2 - y1));
         c.fillStyle = hexA(col, isHover ? 0.72 : 0.32);
-        roundRect(c, x + 9, y1, LANE_W - 18, bh, 4); c.fill();
+        roundRect(c, x + 9, top, LANE_W - 18, bh, 4); c.fill();
         c.strokeStyle = hexA(col, 0.85); c.lineWidth = 1;
-        roundRect(c, x + 9, y1, LANE_W - 18, bh, 4); c.stroke();
+        roundRect(c, x + 9, top, LANE_W - 18, bh, 4); c.stroke();
         c.fillStyle = col;
         roundRect(c, x + 4, y1 - hh / 2, LANE_W - 8, hh, 3); c.fill();
         if (isHover) { c.strokeStyle = '#fff'; c.lineWidth = 1.5; roundRect(c, x + 4, y1 - hh / 2, LANE_W - 8, hh, 3); c.stroke(); }
@@ -812,9 +817,10 @@ function paintChart(c, W, H, chart, ppm, hover){
       }
     }
   }
-  // bottom rule
+  // bottom rule（反向时在顶部）
+  const ruleY = yOf(mc * TPM);
   c.strokeStyle = 'rgba(255,255,255,0.15)';
-  c.beginPath(); c.moveTo(laneX - 5, Math.round(PAD_TOP + mc * ppm) + 0.5); c.lineTo(laneX + chartW + 5, Math.round(PAD_TOP + mc * ppm) + 0.5); c.stroke();
+  c.beginPath(); c.moveTo(laneX - 5, Math.round(ruleY) + 0.5); c.lineTo(laneX + chartW + 5, Math.round(ruleY) + 0.5); c.stroke();
   return { laneX, chartW, yOf };
 }
 
@@ -859,7 +865,9 @@ function drawMinimap(){
   const top = 12, bot = stageH - 12, H2 = bot - top;
   const n = c.lanes.length, lw = 7, gap = 2;
   const x0 = Math.round((W - (n * lw + (n - 1) * gap)) / 2);
-  const yOf = tick => top + tick / TPM * (H2 / c.measureCount);
+  const yOf = tick => S.dir === 'up'
+    ? top + (c.measureCount - tick / TPM) * (H2 / c.measureCount)
+    : top + tick / TPM * (H2 / c.measureCount);
   for (let i = 0; i < n; i++) {
     const x = x0 + i * (lw + gap);
     mctx.fillStyle = 'rgba(255,255,255,0.045)';
@@ -869,7 +877,7 @@ function drawMinimap(){
       const y1 = yOf(note.tick);
       const y2 = note.end > 0 ? yOf(note.end) : y1;
       mctx.globalAlpha = note.end > 0 ? 0.75 : 0.9;
-      mctx.fillRect(x, y1, lw, Math.max(1, y2 - y1 + 1));
+      mctx.fillRect(x, Math.min(y1, y2), lw, Math.max(1, Math.abs(y2 - y1) + 1));
     }
     mctx.globalAlpha = 1;
   }
@@ -900,8 +908,9 @@ function selectChart(index){
   setModeUI();
   updateHeader();
   renderList();
-  scrollWrap.scrollTop = 0;
   layoutOverview();
+  scrollWrap.scrollTop = S.dir === 'up' ? scrollWrap.scrollHeight : 0;   // 反向时开头在底部
+  drawMinimap();
   $('#statusbar').textContent = '已载入：' + chart.title + '（' + chart.noteCount + ' 音符，' + chart.longCount + ' 长条）。把鼠标移到谱面上可查看音符信息。';
 }
 
@@ -945,7 +954,9 @@ chartCanvas.addEventListener('mousemove', e => {
   if (li < 0 || li >= n) { if (S.hover) { S.hover = null; layoutOverview(); } return; }
   const localX = x - LAYOUT.laneX - li * (LANE_W + LANE_GAP);
   if (localX > LANE_W) { if (S.hover) { S.hover = null; layoutOverview(); } return; }
-  const tick = (y - PAD_TOP) / S.ppm * TPM;
+  const tick = S.dir === 'up'
+    ? (c.measureCount - (y - PAD_TOP) / S.ppm) * TPM
+    : (y - PAD_TOP) / S.ppm * TPM;
   const tol = Math.max(10 / S.ppm * TPM, 4);
   let best = null, bestD = Infinity;
   for (const note of c.lanes[li].notes) {
@@ -979,7 +990,8 @@ function minimapJump(e){
   const rect = minimap.getBoundingClientRect();
   const y = e.clientY - rect.top;
   const top = 12, bot = rect.height - 12, H2 = bot - top;
-  const ratio = clamp((y - top) / H2, 0, 1);
+  let ratio = clamp((y - top) / H2, 0, 1);
+  if (S.dir === 'up') ratio = 1 - ratio;   // 反向时点击位置对应相反的滚动比例
   const sh = scrollWrap.scrollHeight, ch = scrollWrap.clientHeight;
   if (sh > ch + 2) scrollWrap.scrollTop = clamp(ratio * sh - ch / 2, 0, sh - ch);
 }
@@ -1387,6 +1399,13 @@ $('#zoom').addEventListener('input', e => {
   layoutOverview();
 });
 $('#fitBtn').addEventListener('click', () => { S.fit = true; scrollWrap.scrollTop = 0; layoutOverview(); });
+$('#dirBtn').addEventListener('click', () => {
+  S.dir = S.dir === 'down' ? 'up' : 'down';
+  $('#dirBtn').textContent = S.dir === 'up' ? '方向：↑ 从下往上' : '方向：↓ 从上往下';
+  layoutOverview();
+  scrollWrap.scrollTop = S.dir === 'up' ? scrollWrap.scrollHeight : 0;
+  drawMinimap();
+});
 $('#pngBtn').addEventListener('click', exportPNG);
 
 $('#playBtn').addEventListener('click', () => {
@@ -1537,6 +1556,7 @@ if (qs.has('file')) {
 }
 selectChart(startIdx);
 if (qs.has('zoom')) { S.fit = false; S.ppm = clamp(parseFloat(qs.get('zoom')) || 20, 3, 300); layoutOverview(); }
+if (qs.get('dir') === 'up') { S.dir = 'up'; $('#dirBtn').textContent = '方向：↑ 从下往上'; layoutOverview(); scrollWrap.scrollTop = scrollWrap.scrollHeight; drawMinimap(); }
 if (qs.get('mode') === 'preview') {
   setMode('preview');
   if (qs.get('pm') === 'manual') setPlayMode(true);
