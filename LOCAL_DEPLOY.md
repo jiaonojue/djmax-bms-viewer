@@ -1,6 +1,6 @@
 # DJMAX 4K BMS 谱面查看器 · 本地部署教程
 
-这是一套纯前端的谱面查看/游玩工具，内嵌 DJMAX RESPECT 的全部 4K 谱面（1470 张，1–15★），支持看全谱、下落预览、键盘/手柄游玩、自定义按键、导出查谱图。
+这是一套纯前端的谱面查看/游玩工具，内嵌 DJMAX RESPECT 的全部 4K 谱面（1470 张，1–15★），支持看全谱、下落预览、键盘/手柄游玩、自定义按键、导出查谱图，并已适配手机。
 
 在线演示：<https://jiaonojue.github.io/djmax-bms-viewer/>
 
@@ -8,26 +8,30 @@
 
 ## 一、最快的方式：直接打开（推荐先看这个）
 
-1. 下载站点里的两个 HTML：
-   - `index.html` —— 全谱版（1470 张）
-   - `viewer-11star.html` —— 11★ 版（99 张，文件小、加载快）
-2. 双击用 **Chrome 或 Edge** 打开即可，**不需要安装任何东西，也不需要联网**（导出查谱图除外）。
-3. 如果要在外面用，直接访问在线地址即可。
+1. 按用途选文件：
+   - `offline.html` —— **全谱离线单文件**（1470 张，约 2.7MB）。下载后双击用 **Chrome 或 Edge** 打开即可，**不需要安装任何东西，也不需要联网**（导出查谱图除外）。
+   - `viewer-11star.html` —— 11★ 离线单文件（99 张，约 0.3MB），同样双击即用。
+   - `index.html` —— **在线版**（轻量：HTML 约 330KB，压缩传输仅约 65KB）。它只内嵌曲目元数据，谱面正文在选中时按需从 `data/charts/` 读取，所以**必须和 `data/` 文件夹放在一起并通过网址访问**（在线地址，或本教程第二节的本地服务器）。直接双击 `index.html` 是打不开谱面的。
+2. 只想快速离线看谱：下载 `offline.html` 双击即可。
+3. 想在外面或手机上用：直接访问在线地址（默认就是轻量的 `index.html`）。
 
 > 把 HTML 和 `audio/` 文件夹放在同一目录，进入「下落预览」时才会自动加载音频。没有 `audio/` 也能看谱和游玩，只是没声音。
 
 ---
 
-## 二、本地起一个服务器（音频/导出更稳定）
+## 二、本地起一个服务器（用在线版 / 音频更稳定）
 
-有些浏览器对 `file://` 直接打开有限制（比如自动播放音频需要多点一下）。用本地服务器体验更完整：
+有些浏览器对 `file://` 直接打开有限制（比如自动播放音频需要多点一下、在线版无法读取 `data/`）。用本地服务器体验最完整：
 
-1. 把整个站点目录下载下来，保持这个结构：
+1. 把整个站点目录下载下来（`Code → Download ZIP` 或 `git clone`），保持这个结构：
 
    ```
    djmax-bms-viewer/
-   ├── index.html
-   ├── viewer-11star.html
+   ├── index.html            # 在线版（轻量，按需读取 data/charts/）
+   ├── offline.html          # 全谱离线单文件（双击可用）
+   ├── viewer-11star.html    # 11★ 离线单文件（双击可用）
+   ├── data/
+   │   └── charts/           # 1470 个谱面文本（0000.txt … 1469.txt），index.html 按需读取
    ├── README.md
    └── audio/
        ├── darklightning.ogg
@@ -55,10 +59,10 @@
 
 1. 注册/登录 GitHub，点右上角 **+ → New repository**。
 2. 仓库名随意（例如 `my-bms-viewer`），选 **Public**，点 Create repository。
-3. 把站点文件传上去（网页上传或 git 均可）。网页上传：点 **Add file → Upload files**，把 `index.html`、`viewer-11star.html`、`README.md` 和整个 `audio/` 目录拖进去，点 Commit changes。
-   - 小提示：一次上传 500 多个音频文件比较慢，也可以用 git 命令行（见下）。
+3. 把站点文件传上去（网页上传或 git 均可）。需要上传：`index.html`、`offline.html`、`viewer-11star.html`、`README.md`、整个 `data/` 目录和整个 `audio/` 目录。
+   - 小提示：文件很多（500 多个音频 + 1470 个谱面文本），网页上传很慢，推荐用 git 命令行（见下）。
 4. 进仓库 **Settings → Pages**，Build and deployment 里 Source 选 **Deploy from a branch**，Branch 选 `main`、目录选 `/ (root)`，保存。
-5. 等 1–2 分钟刷新，页面地址形如：`https://<你的用户名>.github.io/<仓库名>/`。
+5. 等 1–3 分钟刷新，页面地址形如：`https://<你的用户名>.github.io/<仓库名>/`。
 
 用 git 命令行上传（推荐）：
 
@@ -91,7 +95,7 @@ git push -u origin main
 
 - 游戏：DJMAX RESPECT（CUSA08621）的解密文件
 - Python 3
-- 生成脚本：`djmax_chart.py`、`djmax_to_bms.py`、`build_all_4k.py`、`extract_fullmix_audio.py`
+- 生成脚本：`djmax_chart.py`、`djmax_to_bms.py`、`build_all_4k.py`、`build_bms_viewer.py`、`viewer_build.py`、`extract_fullmix_audio.py`
 - 音频提取还需临时安装 `pyvgmstream`、`soundfile`
 
 步骤：
@@ -106,11 +110,12 @@ py -3 -u -X utf8 build_all_4k.py bms
 # 3. 提取音频（_m 完整混音优先，_s 伴奏兜底）
 py -3 -u -X utf8 build_all_4k.py audio
 
-# 4. 生成查看器 HTML
+# 4. 生成查看器（离线单文件 + 在线部署版）
 py -3 -u -X utf8 build_all_4k.py viewer
+py -3 -u -X utf8 build_bms_viewer.py             # 11★ 版
 ```
 
-产物在 `4K_全谱_BMS/`。详细的谱面二进制格式、字段表和踩坑记录见 `DJMAX谱面读取方法.md` 与 `工作流总结.md`。
+产物在 `4K_全谱_BMS/`（`bms_viewer.html` 为离线单文件）。如果存在 `_deploy_tmp/` 目录，`viewer` 步骤还会同时写出在线版 `index.html` + `data/charts/` 和离线单文件 `offline.html`。详细的谱面二进制格式、字段表和踩坑记录见 `DJMAX谱面读取方法.md` 与 `工作流总结.md`。
 
 ---
 
@@ -129,12 +134,24 @@ py -3 -u -X utf8 build_all_4k.py viewer
 | 打开别人的谱 | 把 `.bms` 文件拖进窗口即可 |
 | 手机使用 | 窄屏自动适配：左上角 ☰ 打开谱面列表；手动游玩时底部出现 4 个触摸按键，用手指直接打；缩略图和谱面均可触摸 |
 
+### 流畅度说明（为什么现在不卡了）
+
+- **在线版首次加载只有约 330KB HTML（压缩后约 65KB）+ 当前谱面约 5KB**：不再把 1470 张谱面全塞进首屏；选中哪首才去 `data/charts/` 取哪首，取过就缓存在内存里。
+- **离线单文件用 gzip 压缩内嵌谱面**：`offline.html` / `bms_viewer.html` 从 10.7MB 降到约 2.7MB，选中某首时才解压解析（约 2–5KB 的压缩块），启动只解析元数据。
+- **列表分帧渲染**：1470 条曲目不再一次性塞进 DOM，先渲染首屏几十条、其余按帧追加；手机端侧栏收起时暂停渲染，点开 ☰ 再继续。
+- **切歌不再重建列表**：只更新选中高亮，切歌耗时从约 1 秒降到几毫秒。
+- **悬停高亮用独立小叠加层**：只重画悬停音符那一小块，不重画整张几万像素高的谱面。
+- **缩略图底图缓存**：滚动时只重画视口框。
+- **缩放拖动**：拖动时先用半分辨率快速预览，停手后自动补全清晰度。
+- **下落预览**：音符起止时间预先算好，每帧只遍历屏幕附近可见的音符。
+
 ---
 
 ## 六、常见问题
 
+- **在线版打开提示「谱面数据加载失败」？** 确认 `data/charts/` 文件夹和 `index.html` 一起上传/存在；直接双击 `index.html`（`file://`）读不到 `data/`，离线请用 `offline.html`。
 - **没声音？** 确认 HTML 与 `audio/` 在同一目录，且里面有对应的 `<曲名>.ogg`。也可以点「加载音频」手动选，或把 ogg 拖进窗口。浏览器自动播放策略要求先点一下页面。
 - **手柄没反应？** 先按一下手柄任意键（浏览器要求一次按键才会暴露手柄），再点「手柄绑定」→「重设」→ 按你想用的键。
 - **导出查谱图失败？** 该功能需要联网调用第三方接口；离线时会自动退回本地简易绘制版本。
-- **谱面放大后卡？** 超长谱面会按浏览器画布高度上限自动收窄缩放上限，属正常保护。
+- **谱面放大后卡？** 超长谱面会按浏览器画布高度上限自动收窄缩放上限，属正常保护；拖动缩放条时半分辨率预览，停手后自动变清晰。
 - **按键绑定丢了？** 绑定保存在浏览器 localStorage，换浏览器/无痕模式会重置，点「恢复默认」也可重置。
