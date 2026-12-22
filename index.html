@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>DJMAX 4K BMS 谱面查看器</title>
 <style>
   :root{
@@ -109,11 +109,66 @@
     z-index:50;font-size:22px;font-weight:700;color:#fff;border:3px dashed var(--accent);pointer-events:none}
   #dropOverlay.on{display:flex}
   @media (max-width:1100px){ #sidebar{width:220px;min-width:220px} #zoom{width:70px} }
+
+  /* ---------- mobile ---------- */
+  #menuBtn{display:none}
+  #sidebarClose{display:none}
+  #touchLanes{display:none}
+  @media (max-width:760px){
+    html,body{overscroll-behavior:none}
+    #app{flex-direction:column}
+    #menuBtn{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;
+      width:38px;height:38px;padding:0;font-size:18px}
+    #sidebar{position:fixed;z-index:70;top:0;left:0;bottom:0;width:min(84vw,320px);min-width:0;
+      transform:translateX(-102%);transition:transform .22s ease;box-shadow:8px 0 30px rgba(0,0,0,.5)}
+    #sidebar.open{transform:translateX(0)}
+    #sidebarClose{display:inline-flex;align-items:center;justify-content:center;position:absolute;
+      top:10px;right:10px;width:30px;height:30px;padding:0;font-size:16px;z-index:2}
+    .brand{padding-right:46px}
+    #sideMask{display:none;position:fixed;inset:0;z-index:65;background:rgba(0,0,0,.55)}
+    #sideMask.on{display:block}
+    #topbar{padding:8px 10px;gap:8px;flex-wrap:wrap}
+    .title-wrap{min-width:0;flex:1 1 100px}
+    #songTitle{font-size:14px}
+    #songMeta{font-size:10.5px}
+    .controls{gap:6px;justify-content:flex-start;width:100%}
+    .seg button{padding:8px 12px;font-size:12px}
+    .btn{padding:8px 12px;font-size:12px}
+    #zoomWrap{order:5;width:100%;gap:8px;flex-wrap:wrap}
+    #zoom{flex:1;width:auto;min-width:90px;height:28px}
+    #zoomVal{width:auto;min-width:70px;flex:0 0 auto}
+    #zoomWrap .btn{padding:7px 9px;font-size:11px}
+    #statsbar{padding:6px 10px;gap:5px}
+    .stat{font-size:10px;padding:3px 6px}
+    #minimap{flex:0 0 40px;width:40px}
+    #previewBar{gap:6px;padding:7px 10px;flex-wrap:nowrap;overflow-x:auto;flex:0 0 auto}
+    #previewBar::-webkit-scrollbar{height:0}
+    #previewBar .seg button{padding:7px 10px}
+    #previewBar .pad-state{flex:0 0 auto}
+    #seek{min-width:120px;flex:1 1 120px}
+    #timeText{flex:0 0 auto}
+    #timeText{min-width:auto}
+    #statusbar{font-size:10.5px;padding:6px 10px;white-space:normal;min-height:24px}
+    .pad-state{font-size:10px;padding:3px 6px}
+    /* 手机虚拟按键：仅在手动游玩显示 */
+    #touchLanes{display:none;flex:0 0 auto;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));
+      background:var(--panel);border-top:1px solid var(--line)}
+    #touchLanes.on{display:flex}
+    .touch-lane{flex:1;height:60px;border-radius:12px;border:2px solid var(--line2);
+      background:var(--panel2);color:var(--text);font-size:12px;font-weight:700;
+      display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none;
+      -webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+    .touch-lane.pressed{filter:brightness(1.7);transform:scale(.96)}
+    .modal{width:min(94vw,560px);max-height:88vh;overflow-y:auto;padding:16px}
+    .bind-row{padding:10px 8px}
+    .bind-val{font-size:12px}
+  }
 </style>
 </head>
 <body>
 <div id="app">
   <aside id="sidebar">
+    <button class="btn" id="sidebarClose" title="关闭列表">✕</button>
     <div class="brand">BMS 谱面查看器<small>DJMAX RESPECT · 4K 全谱面 · 共 <span id="totalCount"></span> 张（内嵌）</small></div>
     <div class="searchbox"><input id="search" placeholder="搜索曲名 / 曲师 / 文件名…"></div>
     <div class="filters">
@@ -127,8 +182,10 @@
     <div class="side-foot">拖入任意 .bms / .bme / .pml 文件到窗口即可查看；左侧列表为内嵌的全部 4K 谱面。</div>
   </aside>
 
+  <div id="sideMask"></div>
   <main id="main">
     <header id="topbar">
+      <button class="btn" id="menuBtn" title="谱面列表">☰</button>
       <div class="title-wrap">
         <div id="songTitle">—</div>
         <div id="songMeta">—</div>
@@ -178,6 +235,13 @@
       </div>
       <input type="range" id="seek" min="0" max="1000" value="0">
       <span id="timeText">0:00 / 0:00</span>
+    </div>
+
+    <div id="touchLanes">
+      <button class="touch-lane" data-lane="0">1</button>
+      <button class="touch-lane" data-lane="1">2</button>
+      <button class="touch-lane" data-lane="2">3</button>
+      <button class="touch-lane" data-lane="3">4</button>
     </div>
 
     <footer id="statusbar">把鼠标移到谱面上可查看音符信息；点右侧缩略图可快速跳转。</footer>
@@ -508,6 +572,7 @@ function setPlayMode(manual){
   if (S.mode !== 'preview' || !S.chart) return;
   P.manual = !!manual;
   document.querySelectorAll('#playModeSeg button').forEach(b => b.classList.toggle('on', (b.dataset.pm === 'manual') === P.manual));
+  $('#touchLanes').classList.toggle('on', P.manual);
   resetPlayState();
   P.playing = true; P.lastTs = performance.now();
   $('#playBtn').textContent = '暂停';
@@ -923,6 +988,7 @@ function setModeUI(){
   previewBar.style.display = ov ? 'none' : 'flex';
   $('#zoomWrap').style.display = ov ? 'flex' : 'none';
   $('#pngBtn').style.display = ov ? '' : 'none';
+  $('#touchLanes').classList.toggle('on', !ov && P.manual);
 }
 
 function setMode(mode){
@@ -983,24 +1049,39 @@ chartCanvas.addEventListener('mousemove', e => {
 chartCanvas.addEventListener('mouseleave', () => {
   if (S.hover) { S.hover = null; if (S.mode === 'overview') layoutOverview(); }
 });
+// 触摸谱面：点一下显示该音符信息（复用悬停逻辑）
+chartCanvas.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'touch' && S.mode === 'overview') chartCanvas.dispatchEvent(new MouseEvent('mousemove', {
+    clientX: e.clientX, clientY: e.clientY, bubbles: true
+  }));
+});
 
 /* minimap click */
 function minimapJump(e){
   if (!S.chart || S.mode !== 'overview') return;
+  const pt = e.touches && e.touches[0] ? e.touches[0] : e;
+  if (pt.clientY === undefined) return;
   const rect = minimap.getBoundingClientRect();
-  const y = e.clientY - rect.top;
+  const y = pt.clientY - rect.top;
   const top = 12, bot = rect.height - 12, H2 = bot - top;
   let ratio = clamp((y - top) / H2, 0, 1);
   if (S.dir === 'up') ratio = 1 - ratio;   // 反向时点击位置对应相反的滚动比例
   const sh = scrollWrap.scrollHeight, ch = scrollWrap.clientHeight;
   if (sh > ch + 2) scrollWrap.scrollTop = clamp(ratio * sh - ch / 2, 0, sh - ch);
 }
-minimap.addEventListener('mousedown', e => {
+function minimapStart(e){
+  e.preventDefault();
   minimapJump(e);
   const mv = ev => minimapJump(ev);
-  const up = () => { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up); };
-  window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up);
-});
+  const up = () => {
+    window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up);
+    window.removeEventListener('touchmove', mv); window.removeEventListener('touchend', up);
+  };
+  if (e.pointerId !== undefined) { window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); }
+  else { window.addEventListener('touchmove', mv, {passive:false}); window.addEventListener('touchend', up); }
+}
+minimap.addEventListener('pointerdown', minimapStart);
+minimap.addEventListener('touchstart', minimapStart, {passive:false});
 scrollWrap.addEventListener('scroll', () => drawMinimap());
 
 /* ---------------- preview ---------------- */
@@ -1399,6 +1480,27 @@ $('#zoom').addEventListener('input', e => {
   layoutOverview();
 });
 $('#fitBtn').addEventListener('click', () => { S.fit = true; scrollWrap.scrollTop = 0; layoutOverview(); });
+/* ---------- mobile: sidebar drawer & touch lanes ---------- */
+function setSidebar(open){
+  $('#sidebar').classList.toggle('open', open);
+  $('#sideMask').classList.toggle('on', open);
+}
+$('#menuBtn').addEventListener('click', () => setSidebar(!$('#sidebar').classList.contains('open')));
+$('#sidebarClose').addEventListener('click', () => setSidebar(false));
+$('#sideMask').addEventListener('click', () => setSidebar(false));
+// 选歌后自动收起侧栏（手机）
+sidebarList.addEventListener('click', e => { if (e.target.closest('.item')) setSidebar(false); });
+// 虚拟按键：按下即判定，支持多点触控
+document.querySelectorAll('.touch-lane').forEach(btn => {
+  const lane = +btn.dataset.lane;
+  const hit = e => { e.preventDefault(); btn.classList.add('pressed'); manualPress(lane); };
+  const release = e => { e.preventDefault(); btn.classList.remove('pressed'); };
+  btn.addEventListener('pointerdown', hit);
+  btn.addEventListener('pointerup', release);
+  btn.addEventListener('pointercancel', release);
+  btn.addEventListener('pointerleave', release);
+});
+
 $('#dirBtn').addEventListener('click', () => {
   S.dir = S.dir === 'down' ? 'up' : 'down';
   $('#dirBtn').textContent = S.dir === 'up' ? '方向：↑ 从下往上' : '方向：↓ 从上往下';
